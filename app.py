@@ -9,6 +9,7 @@ import PyPDF2
 import docx
 import json
 import uuid
+import base64
 import subprocess
 import sys
 import tempfile
@@ -52,6 +53,15 @@ class Message(db.Model):
     role = db.Column(db.String)
     html = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class TopicMastery(db.Model):
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    notebook_id = db.Column(db.String, index=True)
+    topic = db.Column(db.String)
+    correct_count = db.Column(db.Integer, default=0)
+    wrong_count = db.Column(db.Integer, default=0)
+    last_seen = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
 
 class UsageLog(db.Model):
@@ -115,6 +125,26 @@ def extract_text_from_pptx(file):
     return text
 
 
+def extract_text_from_image(file):
+    image_bytes = file.read()
+    image_data = base64.standard_b64encode(image_bytes).decode("utf-8")
+    filename = file.filename.lower()
+    ext = filename.split(".")[-1]
+    media_type = f"image/{'jpeg' if ext in ('jpg', 'jpeg') else ext}"
+    message = client.messages.create(
+        model="claude-haiku-4-5-20251001",
+        max_tokens=2000,
+        messages=[{
+            "role": "user",
+            "content": [
+                {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_data}},
+                {"type": "text", "text": "Transcribe ALL text visible in this image exactly as written, including handwritten notes, diagrams labels, equations, and any other readable content. If there are diagrams, briefly describe what they show. Output only the transcribed/described content, no extra commentary."}
+            ]
+        }]
+    )
+    return message.content[0].text
+
+
 def get_or_create_notebook():
     nb_id = session.get("notebook_id")
     if nb_id:
@@ -135,6 +165,14 @@ def get_combined_text(nb_id):
     return "\n\n".join(parts)
 
 
+def get_context_text(nb_id):
+    combined = get_combined_text(nb_id)
+    if combined:
+        return combined
+    messages = Message.query.filter_by(notebook_id=nb_id, role="user").order_by(Message.id).all()
+    return "\n".join(m.html for m in messages)
+
+
 def call_claude(prompt, max_tokens=1200):
     message = client.messages.create(
         model="claude-haiku-4-5-20251001",
@@ -147,16 +185,69 @@ def call_claude(prompt, max_tokens=1200):
 def parse_json_response(text):
     clean = text.strip()
     if clean.startswith("```"):
-        clean = clean.split("```")[1]
+        parts = clean.split("```")
+        clean = parts[1] if len(parts) > 1 else clean
         if clean.startswith("json"):
             clean = clean[4:]
-    return json.loads(clean.strip())
+    clean = clean.strip()
+    try:
+        return json.loads(clean)
+    except json.JSONDecodeError:
+        match = re.search(r"(\[.*\]|\{.*\})", clean, re.DOTALL)
+        if match:
+            return json.loads(match.group(1))
+        raise
 
 
-def require_sources(nb_id):
-    if Source.query.filter_by(notebook_id=nb_id).count() == 0:
-        return jsonify({"error": "Add a source first, or just paste your notes in the chat box"}), 400
+def require_context(nb_id):
+    if not get_context_text(nb_id).strip():
+        return jsonify({"error": "Add a source or chat a bit about your topic first so I have something to work with 📚"}), 400
     return None
+
+
+def record_topic_result(nb_id, topic, correct):
+    topic = topic.strip()[:80]
+    if not topic:
+        return
+    entry = TopicMastery.query.filter_by(notebook_id=nb_id, topic=topic).first()
+    if not entry:
+        entry = TopicMastery(notebook_id=nb_id, topic=topic, correct_count=0, wrong_count=0)
+        db.session.add(entry)
+    if correct:
+        entry.correct_count += 1
+    else:
+        entry.wrong_count += 1
+    entry.last_seen = datetime.now(timezone.utc)
+    db.session.commit()
+
+
+def get_weak_topics(nb_id, limit=5):
+    entries = TopicMastery.query.filter_by(notebook_id=nb_id).all()
+    scored = []
+    for e in entries:
+        total = e.correct_count + e.wrong_count
+        if total == 0:
+            continue
+        accuracy = e.correct_count / total
+        scored.append((e.topic, accuracy, total))
+    scored.sort(key=lambda x: x[1])
+    return scored[:limit]
+
+
+def get_mastery_summary(nb_id):
+    entries = TopicMastery.query.filter_by(notebook_id=nb_id).order_by(TopicMastery.last_seen.desc()).all()
+    if not entries:
+        return ""
+    lines = []
+    for e in entries[:15]:
+        total = e.correct_count + e.wrong_count
+        if total == 0:
+            continue
+        pct = round(100 * e.correct_count / total)
+        lines.append(f"- {e.topic}: {pct}% accuracy ({e.correct_count}/{total} correct)")
+    if not lines:
+        return ""
+    return "STUDENT'S PAST PERFORMANCE (use this to calibrate difficulty - go easier on weak topics, push harder on strong ones):\n" + "\n".join(lines)
 
 
 def save_message(nb_id, role, html):
@@ -183,6 +274,8 @@ def generate_title(first_message):
 
 
 SUBJECT_NOTE = "The student may be studying ANY subject - biology, chemistry, physics, math, engineering, computer science/coding, languages (Malay, French, Chinese, etc.), literature, history, business, or anything else. Automatically detect the subject from the content provided and adapt your tone, notation, vocabulary, and explanation style to fit that subject naturally. For coding/CS topics, use proper code formatting, technical accuracy, and a debugging mindset. For sciences, use correct formulas and notation. For languages, use correct grammar conventions of that language."
+
+TONE_NOTE = "Write like a sharp, warm, genuinely engaged study partner — the way Claude talks. Be direct and clear, never robotic or stiff. Use natural sentence rhythm, vary sentence length, and sound like you actually care whether the student understands, not like a corporate FAQ bot. Avoid generic filler phrases. A little personality and warmth is good; forced enthusiasm or excessive emoji is not."
 
 
 def strip_markdown_for_doc(text):
@@ -301,7 +394,6 @@ def current_notebook():
 def add_source():
     nb = get_or_create_notebook()
     uploaded_file = request.files.get("file")
-    pasted_text = request.form.get("text", "").strip()
 
     try:
         if uploaded_file and uploaded_file.filename != "":
@@ -313,8 +405,10 @@ def add_source():
                 text = extract_text_from_docx(uploaded_file)
             elif lower.endswith(".pptx"):
                 text = extract_text_from_pptx(uploaded_file)
+            elif lower.endswith((".png", ".jpg", ".jpeg", ".webp")):
+                text = extract_text_from_image(uploaded_file)
             else:
-                return jsonify({"error": "Unsupported file type. Please upload PDF, DOCX, or PPTX."}), 400
+                return jsonify({"error": "Unsupported file type. Please upload PDF, DOCX, PPTX, or an image (PNG/JPG)."}), 400
 
             if not text.strip():
                 return jsonify({"error": "Couldn't read any text from that file."}), 400
@@ -324,15 +418,8 @@ def add_source():
             db.session.commit()
             return jsonify({"id": src.id, "name": filename})
 
-        elif pasted_text:
-            name = (pasted_text[:30] + "...") if len(pasted_text) > 30 else pasted_text
-            src = Source(id=str(uuid.uuid4()), notebook_id=nb.id, name=name or "Pasted text", text=pasted_text)
-            db.session.add(src)
-            db.session.commit()
-            return jsonify({"id": src.id, "name": src.name})
-
         else:
-            return jsonify({"error": "No file or text provided."}), 400
+            return jsonify({"error": "No file provided."}), 400
 
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -364,9 +451,9 @@ def chat():
 
     try:
         if combined:
-            prompt = f"""You are Studyholics, a friendly, encouraging AI study buddy. {SUBJECT_NOTE} {subject_hint}
+            prompt = f"""You are Studyholics, an AI study buddy. {TONE_NOTE} {SUBJECT_NOTE} {subject_hint}
 
-Answer the student's question using the sources below as your primary reference. If the sources don't fully cover it, you can also use your general knowledge, but mention that. Use markdown formatting (bold for key terms, bullet points for lists, code blocks for code) and 1-3 relevant emojis naturally to keep it warm and friendly. Keep explanations clear and appropriately detailed.
+Answer the student's question using the sources below as your primary reference. If the sources don't fully cover it, use your general knowledge too, but mention that. Use markdown formatting (bold for key terms, bullet points for lists, code blocks for code).
 
 SOURCES:
 {combined}
@@ -374,9 +461,9 @@ SOURCES:
 QUESTION:
 {message}"""
         else:
-            prompt = f"""You are Studyholics, a friendly, encouraging AI study buddy. {SUBJECT_NOTE} {subject_hint}
+            prompt = f"""You are Studyholics, an AI study buddy. {TONE_NOTE} {SUBJECT_NOTE} {subject_hint}
 
-The student hasn't uploaded any sources, so just answer using your general knowledge as a helpful tutor would. Use markdown formatting (bold for key terms, bullet points for lists, code blocks for code) and 1-3 relevant emojis naturally to keep it warm and friendly. Keep explanations clear and appropriately detailed.
+The student hasn't uploaded any sources, so just answer using your general knowledge as a helpful tutor would. Use markdown formatting (bold for key terms, bullet points for lists, code blocks for code).
 
 QUESTION:
 {message}"""
@@ -395,41 +482,100 @@ QUESTION:
         return jsonify({"error": str(e)}), 500
 
 
+@app.route("/api/studio/summary", methods=["POST"])
+def studio_summary():
+    ok, count = check_and_increment_usage()
+    if not ok:
+        return usage_limit_response()
+    nb = get_or_create_notebook()
+    err = require_context(nb.id)
+    if err: return err
+    context = get_context_text(nb.id)
+    try:
+        summary = call_claude(f"""You are a study assistant. {TONE_NOTE} {SUBJECT_NOTE}
+
+Write a clear summary of these notes (use markdown bold for key terms, length should scale naturally with how much content is here).
+
+Notes:
+{context}""")
+        save_message(nb.id, "bot", "[Generated a summary]")
+        return jsonify({"summary": summary, "usage_count": count})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 @app.route("/api/studio/quiz", methods=["POST"])
 def studio_quiz():
     ok, count = check_and_increment_usage()
     if not ok:
         return usage_limit_response()
     nb = get_or_create_notebook()
-    err = require_sources(nb.id)
+    err = require_context(nb.id)
     if err: return err
-    combined = get_combined_text(nb.id)
+    quiz_format = request.json.get("format", "mcq") if request.is_json else "mcq"
+    context = get_context_text(nb.id)
     try:
-        response = call_claude(f"""You are a friendly study assistant. {SUBJECT_NOTE}
+        mastery_note = get_mastery_summary(nb.id)
+        if quiz_format == "mcq":
+            response = call_claude(f"""You are a study assistant. {SUBJECT_NOTE}
 
-Given these notes, do two things:
-1. Write a clear SHORT summary (max 5 bullet points, use markdown bold for key terms)
-2. Generate 5 quiz questions with answers
+{mastery_note}
+
+Create a 5-question multiple choice quiz from these notes. Each question must include a short "topic" field (2-4 words).
 
 Notes:
-{combined}
+{context}
 
-Format your response exactly like this:
-SUMMARY:
-- point 1
-- point 2
+Respond ONLY with a JSON array, no extra text, like this:
+[
+  {{"question": "question text", "topic": "short topic name", "options": ["A. option 1", "B. option 2", "C. option 3", "D. option 4"], "answer": "A", "explanation": "short explanation"}}
+]""", max_tokens=1800)
+            questions = parse_json_response(response)
+            save_message(nb.id, "bot", "[Generated a multiple choice quiz]")
+            return jsonify({"format": "mcq", "questions": questions, "usage_count": count})
+        else:
+            response = call_claude(f"""You are a study assistant. {SUBJECT_NOTE}
 
-QUIZ:
-Q1: question
-A1: answer
+{mastery_note}
 
-Q2: question
-A2: answer""")
-        parts = response.split("QUIZ:")
-        summary = parts[0].replace("SUMMARY:", "").strip()
-        quiz = parts[1].strip() if len(parts) > 1 else ""
-        save_message(nb.id, "bot", "[Generated a summary and quiz]")
-        return jsonify({"summary": summary, "quiz": quiz, "usage_count": count})
+Create 5 open-ended quiz questions from these notes, each with a short "topic" field (2-4 words) and a model answer covering the key points a correct answer should include.
+
+Notes:
+{context}
+
+Respond ONLY with a JSON array, no extra text, like this:
+[
+  {{"question": "question text", "topic": "short topic name", "model_answer": "key points a good answer should cover"}}
+]""", max_tokens=1800)
+            questions = parse_json_response(response)
+            save_message(nb.id, "bot", "[Generated an open-ended quiz]")
+            return jsonify({"format": "open", "questions": questions, "usage_count": count})
+    except Exception as e:
+        return jsonify({"error": f"Couldn't generate the quiz this time — try again? ({str(e)[:100]})"}), 500
+
+
+@app.route("/api/quiz/check", methods=["POST"])
+def quiz_check():
+    ok, count = check_and_increment_usage()
+    if not ok:
+        return usage_limit_response()
+    data = request.json
+    question = data.get("question", "")
+    model_answer = data.get("model_answer", "")
+    student_answer = data.get("student_answer", "")
+    nb = get_or_create_notebook()
+
+    try:
+        result = call_claude(f"""You are checking a student's quiz answer. Be encouraging but honest about accuracy.
+
+QUESTION: {question}
+KEY POINTS A GOOD ANSWER SHOULD COVER: {model_answer}
+STUDENT'S ANSWER: {student_answer}
+
+Respond ONLY with JSON, no extra text:
+{{"correct": true or false, "feedback": "2-3 sentence friendly feedback explaining what they got right and what's missing, in a warm conversational tone like Claude would give"}}""", max_tokens=400)
+        parsed = parse_json_response(result)
+        return jsonify({"correct": parsed.get("correct", False), "feedback": parsed.get("feedback", ""), "usage_count": count})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -440,27 +586,24 @@ def studio_flashcards():
     if not ok:
         return usage_limit_response()
     nb = get_or_create_notebook()
-    err = require_sources(nb.id)
+    err = require_context(nb.id)
     if err: return err
-    combined = get_combined_text(nb.id)
+    context = get_context_text(nb.id)
     try:
         response = call_claude(f"""You are a study assistant. {SUBJECT_NOTE}
 
-Generate 8 flashcards from these notes.
+Generate flashcards covering the key concepts in these notes. Decide how many flashcards are appropriate based on how much distinct content is here — a short topic might only need 5-6, a dense set of notes might need 20+. Don't pad with redundant cards, and don't skip important concepts to hit a fixed number.
 
 Notes:
-{combined}
+{context}
 
-Respond ONLY with a JSON array, no extra text, like this:
-[
-  {{"front": "question or term", "back": "answer or definition"}},
-  {{"front": "question or term", "back": "answer or definition"}}
-]""")
+Respond ONLY with a JSON array, no extra text, no markdown code fences, no commentary before or after. Just the raw JSON array exactly like this:
+[{{"front": "question or term", "back": "answer or definition"}}]""", max_tokens=3000)
         cards = parse_json_response(response)
         save_message(nb.id, "bot", "[Generated flashcards]")
         return jsonify({"cards": cards, "usage_count": count})
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": f"Couldn't generate flashcards this time — try again? ({str(e)[:100]})"}), 500
 
 
 @app.route("/api/studio/exam", methods=["POST"])
@@ -469,26 +612,46 @@ def studio_exam():
     if not ok:
         return usage_limit_response()
     nb = get_or_create_notebook()
-    err = require_sources(nb.id)
+    err = require_context(nb.id)
     if err: return err
-    combined = get_combined_text(nb.id)
+    context = get_context_text(nb.id)
+    mastery_note = get_mastery_summary(nb.id)
     try:
         response = call_claude(f"""You are a study assistant. {SUBJECT_NOTE}
 
-Create an 8-question multiple choice practice exam from these notes.
+{mastery_note}
+
+Create an 8-question multiple choice practice exam from these notes. Each question must include a short "topic" field (2-4 words) identifying which concept it tests, so we can track the student's mastery per topic.
 
 Notes:
-{combined}
+{context}
 
 Respond ONLY with a JSON array, no extra text, like this:
 [
-  {{"question": "question text", "options": ["A. option 1", "B. option 2", "C. option 3", "D. option 4"], "answer": "A", "explanation": "short explanation of why this is correct"}}
-]""", max_tokens=2000)
+  {{"question": "question text", "topic": "short topic name", "options": ["A. option 1", "B. option 2", "C. option 3", "D. option 4"], "answer": "A", "explanation": "short explanation of why this is correct"}}
+]""", max_tokens=2200)
         questions = parse_json_response(response)
         save_message(nb.id, "bot", "[Generated a practice exam]")
         return jsonify({"questions": questions, "usage_count": count})
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": f"Couldn't generate the exam this time — try again? ({str(e)[:100]})"}), 500
+
+
+@app.route("/api/exam/record", methods=["POST"])
+def exam_record():
+    nb = get_or_create_notebook()
+    data = request.json
+    topic = data.get("topic", "General")
+    correct = data.get("correct", False)
+    record_topic_result(nb.id, topic, correct)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/mastery", methods=["GET"])
+def mastery():
+    nb = get_or_create_notebook()
+    weak = get_weak_topics(nb.id, limit=8)
+    return jsonify({"weak_topics": [{"topic": t, "accuracy": round(a * 100), "attempts": n} for t, a, n in weak]})
 
 
 @app.route("/api/studio/mindmap", methods=["POST"])
@@ -497,16 +660,16 @@ def studio_mindmap():
     if not ok:
         return usage_limit_response()
     nb = get_or_create_notebook()
-    err = require_sources(nb.id)
+    err = require_context(nb.id)
     if err: return err
-    combined = get_combined_text(nb.id)
+    context = get_context_text(nb.id)
     try:
         response = call_claude(f"""You are a study assistant. {SUBJECT_NOTE}
 
 Create a mind map structure from these notes with one central topic and 3-6 branches, each with 2-4 sub-points.
 
 Notes:
-{combined}
+{context}
 
 Respond ONLY with JSON, no extra text, like this:
 {{"central": "main topic", "branches": [{{"label": "branch name", "points": ["sub-point 1", "sub-point 2"]}}]}}""")
@@ -514,7 +677,7 @@ Respond ONLY with JSON, no extra text, like this:
         save_message(nb.id, "bot", "[Generated a mind map]")
         return jsonify({"mindmap": mindmap, "usage_count": count})
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": f"Couldn't generate the mind map this time — try again? ({str(e)[:100]})"}), 500
 
 
 @app.route("/api/studio/explain", methods=["POST"])
@@ -523,16 +686,16 @@ def studio_explain():
     if not ok:
         return usage_limit_response()
     nb = get_or_create_notebook()
-    err = require_sources(nb.id)
+    err = require_context(nb.id)
     if err: return err
-    combined = get_combined_text(nb.id)
+    context = get_context_text(nb.id)
     try:
-        reply = call_claude(f"""You are a study assistant. {SUBJECT_NOTE}
+        reply = call_claude(f"""You are a study assistant. {TONE_NOTE} {SUBJECT_NOTE}
 
-Rewrite these notes in very simple, plain language as if explaining to someone with no background in the subject. Use everyday analogies where helpful, markdown formatting, and a couple of friendly emojis. Keep it organized with clear sections.
+Rewrite these notes in very simple, plain language as if explaining to someone with no background in the subject. Use everyday analogies where helpful and markdown formatting. Keep it organized with clear sections.
 
 Notes:
-{combined}""", max_tokens=1500)
+{context}""", max_tokens=1800)
         save_message(nb.id, "bot", reply)
         return jsonify({"explanation": reply, "usage_count": count})
     except Exception as e:
@@ -545,16 +708,16 @@ def studio_cheatsheet():
     if not ok:
         return usage_limit_response()
     nb = get_or_create_notebook()
-    err = require_sources(nb.id)
+    err = require_context(nb.id)
     if err: return err
-    combined = get_combined_text(nb.id)
+    context = get_context_text(nb.id)
     try:
         reply = call_claude(f"""You are a study assistant. {SUBJECT_NOTE}
 
 Create a dense, compact cheat sheet from these notes - only the most important definitions, formulas, and key facts. Use short bullet points and markdown bold for key terms, no fluff. Organize by topic with clear headers.
 
 Notes:
-{combined}""", max_tokens=1200)
+{context}""", max_tokens=1500)
         save_message(nb.id, "bot", "[Generated a cheat sheet]")
         return jsonify({"cheatsheet": reply, "usage_count": count})
     except Exception as e:
@@ -567,22 +730,22 @@ def studio_plan():
     if not ok:
         return usage_limit_response()
     nb = get_or_create_notebook()
-    err = require_sources(nb.id)
+    err = require_context(nb.id)
     if err: return err
     days = request.json.get("days", 7) if request.is_json else 7
-    combined = get_combined_text(nb.id)
+    context = get_context_text(nb.id)
     try:
-        reply = call_claude(f"""You are a study assistant. {SUBJECT_NOTE}
+        reply = call_claude(f"""You are a study assistant. {TONE_NOTE} {SUBJECT_NOTE}
 
-Create a {days}-day study plan to review these notes before an exam. Spread topics across days logically, with harder/bigger topics earlier and a final review day at the end. Use markdown formatting and a friendly emoji here and there.
+Create a {days}-day study plan to review these notes before an exam. Spread topics across days logically, with harder/bigger topics earlier and a final review day at the end. Use markdown formatting.
 
 Notes:
-{combined}
+{context}
 
 Format as:
 DAY 1: topic(s) to cover
 DAY 2: topic(s) to cover
-...""", max_tokens=1000)
+...""", max_tokens=1200)
         save_message(nb.id, "bot", reply)
         return jsonify({"plan": reply, "usage_count": count})
     except Exception as e:
@@ -610,27 +773,21 @@ def code_explain():
 
     try:
         if error:
-            prompt = f"""You are Studyholics, a friendly coding tutor. A student's Python code produced an error. Explain in simple terms:
+            prompt = f"""You are Studyholics, a coding tutor. {TONE_NOTE} A student's Python code produced an error. Explain in simple terms:
 1. What the error means
 2. Why it likely happened in THIS code
 3. How to fix it (show the corrected code in a code block)
 
-Use markdown formatting and 1-2 friendly emojis. Keep it encouraging, not condescending.
-
 CODE:
-````python
 {code}
-````
 
 ERROR:
 {error}"""
         else:
-            prompt = f"""You are Studyholics, a friendly coding tutor. Explain what this Python code does, step by step, in simple beginner-friendly terms. Use markdown formatting with code snippets where helpful, and 1-2 friendly emojis.
+            prompt = f"""You are Studyholics, a coding tutor. {TONE_NOTE} Explain what this Python code does, step by step, in simple beginner-friendly terms. Use markdown formatting with code snippets where helpful.
 
 CODE:
-````python
-{code}
-```"""
+{code}"""
         reply = call_claude(prompt, max_tokens=1200)
         return jsonify({"explanation": reply, "usage_count": count})
     except Exception as e:
@@ -644,15 +801,15 @@ def code_practice():
         return usage_limit_response()
     topic = request.json.get("topic", "").strip()
     nb = get_or_create_notebook()
-    combined = get_combined_text(nb.id)
+    context = get_context_text(nb.id)
 
-    context = combined if combined else (topic if topic else "general beginner Python concepts like variables, loops, conditionals, and functions")
+    final_context = context if context else (topic if topic else "general beginner Python concepts like variables, loops, conditionals, and functions")
 
     try:
         response = call_claude(f"""You are a coding tutor. Based on this context, create 3 Python coding practice problems of increasing difficulty (easy, medium, hard).
 
 CONTEXT:
-{context}
+{final_context}
 
 Respond ONLY with a JSON array, no extra text, like this:
 [
@@ -663,7 +820,7 @@ Respond ONLY with a JSON array, no extra text, like this:
         problems = parse_json_response(response)
         return jsonify({"problems": problems, "usage_count": count})
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": f"Couldn't generate problems this time — try again? ({str(e)[:100]})"}), 500
 
 
 @app.route("/api/download/docx", methods=["POST"])

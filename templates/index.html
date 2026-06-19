@@ -7,25 +7,26 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.0/marked.min.js"></script>
 <style>
   :root {
-    --bg: #0c1418; --bg-panel: #0f1b1f; --bg-input: #132024; --bg-card: #132024;
-    --border: #1d2e34; --text: #e4f4f6; --text-dim: #7d9aa0;
-    --accent: #22b8c7; --accent2: #7c6fff; --accent-dim: #163338; --accent-text: #8fe0ea;
-    --user-bubble: #1a3338; --green: #5ec98a; --red: #e8847a; --amber: #ffb877;
-    --c-chat-bg: #1f2a44; --c-chat-fg: #9bb4ff;
-    --c-quiz-bg: #2a2240; --c-quiz-fg: #c9a8ff;
-    --c-flash-bg: #332016; --c-flash-fg: #ffb877;
-    --c-exam-bg: #1a2e22; --c-exam-fg: #7ee0a3;
-    --c-mind-bg: #2a1d2e; --c-mind-fg: #e8a3d4;
+    --bg: #11151c; --bg-panel: #161b24; --bg-input: #1b212c; --bg-card: #1b212c;
+    --border: #262e3b; --text: #eef1f7; --text-dim: #8f99ad;
+    --accent: #ff7a59; --accent2: #ffb84d; --accent-dim: #3a2418; --accent-text: #ffb38a;
+    --user-bubble: #2b3550; --green: #5ec98a; --red: #e8847a; --amber: #ffb877;
+    --c-chat-bg: #2b3550; --c-chat-fg: #a9bbff;
+    --c-sum-bg: #1c3a4a; --c-sum-fg: #7fd4ef;
+    --c-quiz-bg: #3a2a4a; --c-quiz-fg: #d6a8ff;
+    --c-flash-bg: #45301a; --c-flash-fg: #ffc266;
+    --c-exam-bg: #1f4030; --c-exam-fg: #82e0a8;
+    --c-mind-bg: #4a2a3a; --c-mind-fg: #ffa8c4;
     --c-explain-bg: #1c2c3a; --c-explain-fg: #8fc4ff;
-    --c-cheat-bg: #332a16; --c-cheat-fg: #f0cc6e;
-    --c-plan-bg: #1d2e34; --c-plan-fg: #8fe0ea;
-    --c-code-bg: #1a2230; --c-code-fg: #8fb4ff;
+    --c-cheat-bg: #3a3018; --c-cheat-fg: #f0cc6e;
+    --c-plan-bg: #2a3a3a; --c-plan-fg: #7fe0d8;
+    --c-code-bg: #25304a; --c-code-fg: #9ab4ff;
   }
   body.light {
-    --bg: #f7faf9; --bg-panel: #ffffff; --bg-input: #f0f4f3; --bg-card: #ffffff;
-    --border: #e0e6e5; --text: #16242a; --text-dim: #6b7d80;
-    --accent: #0d9aa8; --accent2: #6857e8; --accent-dim: #dbf4f5; --accent-text: #0a7783;
-    --user-bubble: #d6f0f0; --green: #2a9c5e; --red: #c84b3f; --amber: #c97a1f;
+    --bg: #fffaf5; --bg-panel: #ffffff; --bg-input: #fdf3ea; --bg-card: #ffffff;
+    --border: #f0ddc8; --text: #2a1f15; --text-dim: #8a7460;
+    --accent: #e8602f; --accent2: #f5a623; --accent-dim: #fde9dc; --accent-text: #c4451a;
+    --user-bubble: #fde9dc; --green: #2a9c5e; --red: #c84b3f; --amber: #c97a1f;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Söhne", "Helvetica Neue", -apple-system, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; overflow: hidden; }
@@ -82,10 +83,14 @@
   .bubble th, .bubble td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
   .bubble th { background: var(--bg-input); }
   .bubble code { background: var(--bg-input); padding: 2px 5px; border-radius: 4px; font-size: 13px; font-family: "Courier New", monospace; }
-  .bubble pre { background: #0a0f14; padding: 12px; border-radius: 8px; overflow-x: auto; margin: 8px 0; }
-  .bubble pre code { background: none; padding: 0; color: #c8e6ff; }
+  .bubble pre { background: #0d1117; padding: 12px; border-radius: 8px; overflow-x: auto; margin: 8px 0; }
+  .bubble pre code { background: none; padding: 0; color: #ffd9b3; }
   .bubble h3.section-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-text); margin: 0 0 8px; font-weight: 600; }
   .bubble .section + .section { margin-top: 16px; }
+  .bot-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .speak-btn { background: var(--bg-input); border: 1px solid var(--border); color: var(--text-dim); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .speak-btn:hover { border-color: var(--accent); color: var(--accent-text); }
+  .speak-btn.speaking { background: var(--accent-dim); color: var(--accent-text); border-color: var(--accent); }
 
   .typing { display: flex; gap: 4px; padding: 14px 16px; }
   .typing span { width: 6px; height: 6px; background: var(--accent2); border-radius: 50%; animation: bounce 1.2s infinite; opacity: .5; }
@@ -103,7 +108,7 @@
   .subject-chip:hover { border-color: var(--accent); color: var(--accent-text); }
   .subject-chip.active { background: var(--accent-dim); color: var(--accent-text); border-color: var(--accent); }
 
-  #drop-overlay { position: absolute; inset: 0; background: rgba(34,184,199,0.12); border: 2.5px dashed var(--accent); border-radius: 16px; display: none; align-items: center; justify-content: center; z-index: 5; margin: 8px; pointer-events: none; }
+  #drop-overlay { position: absolute; inset: 0; background: rgba(255,122,89,0.12); border: 2.5px dashed var(--accent); border-radius: 16px; display: none; align-items: center; justify-content: center; z-index: 5; margin: 8px; pointer-events: none; }
   #drop-overlay.show { display: flex; }
   #drop-overlay .msg-drop { background: var(--bg-panel); border: 1px solid var(--accent); border-radius: 12px; padding: 16px 24px; font-size: 14px; color: var(--accent-text); font-weight: 600; }
 
@@ -120,6 +125,7 @@
   #modebar { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
   .modebtn { font-size: 12px; padding: 6px 13px; border-radius: 20px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); cursor: pointer; flex-shrink: 0; }
   .modebtn[data-mode="chat"].active { background: var(--c-chat-bg); color: var(--c-chat-fg); border-color: var(--c-chat-fg); }
+  .modebtn[data-mode="summary"].active { background: var(--c-sum-bg); color: var(--c-sum-fg); border-color: var(--c-sum-fg); }
   .modebtn[data-mode="quiz"].active { background: var(--c-quiz-bg); color: var(--c-quiz-fg); border-color: var(--c-quiz-fg); }
   .modebtn[data-mode="flashcards"].active { background: var(--c-flash-bg); color: var(--c-flash-fg); border-color: var(--c-flash-fg); }
   .modebtn[data-mode="exam"].active { background: var(--c-exam-bg); color: var(--c-exam-fg); border-color: var(--c-exam-fg); }
@@ -128,9 +134,13 @@
   .modebtn[data-mode="cheatsheet"].active { background: var(--c-cheat-bg); color: var(--c-cheat-fg); border-color: var(--c-cheat-fg); }
   .modebtn[data-mode="plan"].active { background: var(--c-plan-bg); color: var(--c-plan-fg); border-color: var(--c-plan-fg); }
   .modebtn[data-mode="code"].active { background: var(--c-code-bg); color: var(--c-code-fg); border-color: var(--c-code-fg); }
-  #row { display: flex; align-items: flex-end; gap: 8px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 16px; padding: 8px 8px 8px 16px; }
+  #row { display: flex; align-items: flex-end; gap: 6px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 16px; padding: 8px 8px 8px 16px; }
   textarea { flex: 1; background: transparent; border: none; outline: none; color: var(--text); font-size: 14.5px; font-family: inherit; resize: none; max-height: 140px; padding: 6px 0; line-height: 1.5; }
   textarea::placeholder { color: var(--text-dim); }
+  #mic { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-dim); cursor: pointer; font-size: 15px; flex-shrink: 0; }
+  #mic:hover { border-color: var(--accent); color: var(--accent-text); }
+  #mic.listening { background: var(--red); color: #fff; border-color: var(--red); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
   #send { width: 36px; height: 36px; border-radius: 10px; border: none; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; cursor: pointer; font-size: 17px; flex-shrink: 0; font-weight: 700; }
   #send:hover { opacity: 0.9; }
   #send:disabled { background: var(--border); color: var(--text-dim); cursor: not-allowed; }
@@ -154,7 +164,15 @@
   .exam-explain { font-size: 12px; color: var(--text-dim); margin-top: 8px; display: none; padding-top: 8px; border-top: 1px solid var(--border); }
   .exam-score { background: var(--c-exam-bg); color: var(--c-exam-fg); border-radius: 10px; padding: 14px; text-align: center; font-size: 14px; font-weight: 600; margin-top: 10px; }
 
-  .mm-central { background: linear-gradient(135deg, var(--c-mind-fg), var(--accent2)); color: #1a0f24; border-radius: 10px; padding: 10px 16px; font-weight: 600; font-size: 13.5px; text-align: center; margin-bottom: 12px; }
+  .open-q { background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 10px; }
+  .open-q .qtext { font-size: 13.5px; margin-bottom: 10px; font-weight: 500; }
+  .open-q textarea { width: 100%; min-height: 70px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: inherit; font-size: 13px; padding: 10px; resize: vertical; }
+  .open-q .check-btn { margin-top: 8px; background: var(--c-quiz-bg); color: var(--c-quiz-fg); border: 1px solid var(--c-quiz-fg); padding: 7px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; }
+  .open-q-feedback { margin-top: 10px; padding: 10px; border-radius: 8px; font-size: 12.5px; line-height: 1.5; display: none; }
+  .open-q-feedback.correct { background: rgba(94,201,138,0.12); border: 1px solid var(--green); color: var(--green); }
+  .open-q-feedback.wrong { background: rgba(232,132,122,0.12); border: 1px solid var(--red); color: var(--red); }
+
+  .mm-central { background: linear-gradient(135deg, var(--c-mind-fg), var(--accent2)); color: #2a0f1c; border-radius: 10px; padding: 10px 16px; font-weight: 600; font-size: 13.5px; text-align: center; margin-bottom: 12px; }
   .mm-branch { background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; }
   .mm-branch .label { color: var(--c-mind-fg); font-weight: 600; font-size: 13px; margin-bottom: 6px; }
   .mm-branch ul { margin: 0; padding-left: 18px; font-size: 13px; }
@@ -162,13 +180,17 @@
   .cheatsheet-box { background: var(--bg-input); border: 1px solid var(--c-cheat-fg); border-radius: 10px; padding: 16px; font-size: 13px; line-height: 1.65; overflow-x: auto; }
   .cheatsheet-box strong { color: var(--c-cheat-fg); }
 
+  .quiz-format-pick { display: flex; gap: 8px; }
+  .quiz-format-pick button { flex: 1; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-input); color: var(--text); font-size: 13px; cursor: pointer; font-weight: 600; }
+  .quiz-format-pick button:hover { border-color: var(--c-quiz-fg); color: var(--c-quiz-fg); }
+
   #code-panel { background: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 8px; max-height: 280px; overflow-y: auto; }
-  #code-editor { width: 100%; min-height: 100px; max-height: 200px; background: #0a0f14; color: #c8e6ff; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: "Courier New", monospace; font-size: 13px; resize: vertical; }
+  #code-editor { width: 100%; min-height: 100px; max-height: 200px; background: #0d1117; color: #ffd9b3; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: "Courier New", monospace; font-size: 13px; resize: vertical; }
   .code-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
   .code-btn { background: var(--bg-card); border: 1px solid var(--border); color: var(--text); padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 12px; }
   .code-btn:hover { border-color: var(--c-code-fg); }
   .code-btn.run { background: var(--green); border-color: var(--green); color: #04181a; font-weight: 600; }
-  .code-output { background: #0a0f14; border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 10px; font-family: "Courier New", monospace; font-size: 12.5px; white-space: pre-wrap; max-height: 150px; overflow-y: auto; }
+  .code-output { background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 10px; font-family: "Courier New", monospace; font-size: 12.5px; white-space: pre-wrap; max-height: 150px; overflow-y: auto; }
   .code-output.error { border-color: var(--red); color: var(--red); }
   .code-output.success { border-color: var(--green); color: #c8e6c8; }
   .practice-card { background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 10px; }
@@ -179,19 +201,15 @@
   .practice-card .ptitle { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
   .practice-card .pdesc { font-size: 13px; color: var(--text-dim); margin-bottom: 10px; }
 
-  #modal-overlay, #settings-overlay { display: none; position: fixed; inset: 0; background: rgba(4,10,12,0.7); align-items: center; justify-content: center; z-index: 40; }
+  #modal-overlay, #settings-overlay { display: none; position: fixed; inset: 0; background: rgba(10,6,3,0.7); align-items: center; justify-content: center; z-index: 40; }
   #modal-overlay.show, #settings-overlay.show { display: flex; }
   #modal, #settings-modal { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 14px; width: 420px; max-width: 90vw; padding: 20px; max-height: 85vh; overflow-y: auto; }
   #modal h3, #settings-modal h3 { margin: 0 0 14px; font-size: 15px; }
-  #modal textarea { width: 100%; min-height: 100px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: inherit; font-size: 13px; padding: 10px; resize: vertical; }
-  .modal-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-  .modal-tab { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); font-size: 12px; cursor: pointer; }
-  .modal-tab.active { background: var(--accent-dim); color: var(--accent-text); border-color: var(--accent); }
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
   .modal-actions button { padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text); font-size: 13px; cursor: pointer; }
   .modal-actions .primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; color: #fff; font-weight: 600; }
   .modal-actions .danger { background: transparent; border-color: var(--red); color: var(--red); }
-  #file-drop { border: 1.5px dashed var(--border); border-radius: 10px; padding: 24px; text-align: center; color: var(--text-dim); font-size: 13px; cursor: pointer; }
+  #file-drop { border: 1.5px dashed var(--border); border-radius: 10px; padding: 30px; text-align: center; color: var(--text-dim); font-size: 13px; cursor: pointer; }
   #file-drop:hover { border-color: var(--accent); }
   #modal-error { color: var(--red); font-size: 12px; margin-top: 8px; display: none; }
 
@@ -257,8 +275,8 @@
       <div id="empty-state">
         <div class="logo-big">🐙</div>
         <div class="big">What are we studying today?</div>
-        Just paste your notes below and ask away — sources are optional ✨
-        <div class="sub2">📎 Drag a file anywhere onto this page, or paste text directly in chat</div>
+        Ask away, paste notes, snap a photo, or just talk to me — sources are optional ✨
+        <div class="sub2">📎 Drag a file or photo anywhere on this page · 🎤 tap the mic to talk</div>
         <div id="subject-chips">
           <span class="subject-chip" data-subj="biology" onclick="setSubject('biology')">🧬 Biology</span>
           <span class="subject-chip" data-subj="chemistry" onclick="setSubject('chemistry')">⚗️ Chemistry</span>
@@ -270,7 +288,7 @@
         </div>
       </div>
     </div>
-    <div id="drop-overlay"><div class="msg-drop">📎 Drop your file to add it as a source</div></div>
+    <div id="drop-overlay"><div class="msg-drop">📎 Drop your file or photo to add it as a source</div></div>
   </div>
 
   <div id="inputbar">
@@ -279,7 +297,8 @@
       <div id="sources-tray"><span id="add-source-chip" onclick="openModal()">📎 Add source</span></div>
       <div id="modebar">
         <button class="modebtn active" data-mode="chat" onclick="setMode('chat')">💬 Chat</button>
-        <button class="modebtn" data-mode="quiz" onclick="setMode('quiz')">🧠 Summary &amp; quiz</button>
+        <button class="modebtn" data-mode="summary" onclick="setMode('summary')">📝 Summary</button>
+        <button class="modebtn" data-mode="quiz" onclick="setMode('quiz')">🧠 Quiz</button>
         <button class="modebtn" data-mode="flashcards" onclick="setMode('flashcards')">🃏 Flashcards</button>
         <button class="modebtn" data-mode="exam" onclick="setMode('exam')">📝 Practice exam</button>
         <button class="modebtn" data-mode="mindmap" onclick="setMode('mindmap')">🗺️ Mind map</button>
@@ -300,6 +319,7 @@
       </div>
 
       <div id="row">
+        <button id="mic" onclick="toggleMic()" title="Voice input">🎤</button>
         <textarea id="chat-input" rows="1" placeholder="Ask anything, or paste your notes here..."></textarea>
         <button id="send" onclick="handleSend()">➤</button>
       </div>
@@ -310,20 +330,11 @@
 <div id="modal-overlay">
   <div id="modal">
     <h3>📎 Add a source</h3>
-    <div class="modal-tabs">
-      <button class="modal-tab active" id="tab-file" onclick="switchTab('file')">File</button>
-      <button class="modal-tab" id="tab-text" onclick="switchTab('text')">Paste text</button>
+    <div id="file-drop" onclick="document.getElementById('modal-fileinput').click()">
+      Click to upload PDF, Word, PowerPoint, or a photo of your notes
+      <div id="modal-filename" style="margin-top:6px;color:var(--accent-text);font-size:12px"></div>
     </div>
-    <div id="tab-file-content">
-      <div id="file-drop" onclick="document.getElementById('modal-fileinput').click()">
-        Click to upload PDF, Word, or PowerPoint
-        <div id="modal-filename" style="margin-top:6px;color:var(--accent-text);font-size:12px"></div>
-      </div>
-      <input type="file" id="modal-fileinput" accept=".pdf,.docx,.pptx" style="display:none">
-    </div>
-    <div id="tab-text-content" style="display:none">
-      <textarea id="modal-textarea" placeholder="Paste your notes here..."></textarea>
-    </div>
+    <input type="file" id="modal-fileinput" accept=".pdf,.docx,.pptx,.png,.jpg,.jpeg,.webp" style="display:none">
     <div id="modal-error"></div>
     <div class="modal-actions">
       <button onclick="closeModal()">Cancel</button>
@@ -340,12 +351,20 @@
       <div class="toggle" id="theme-toggle" onclick="toggleTheme()"><div class="knob"></div></div>
     </div>
     <div class="setting-row">
+      <div><div class="label">🔊 Read replies aloud</div><div class="sub">Auto-speak new AI replies (browser voice)</div></div>
+      <div class="toggle" id="voice-toggle" onclick="toggleAutoVoice()"><div class="knob"></div></div>
+    </div>
+    <div class="setting-row">
       <div><div class="label">Rename current chat</div></div>
       <button class="setting-btn" onclick="renameCurrentChat()">Rename</button>
     </div>
     <div class="setting-row">
       <div><div class="label">Delete current chat</div><div class="sub">This can't be undone</div></div>
       <button class="setting-btn danger" onclick="deleteCurrentChat()">Delete</button>
+    </div>
+    <div class="setting-row">
+      <div><div class="label">📊 My weak topics</div><div class="sub">See what to review based on your quiz history</div></div>
+      <button class="setting-btn" onclick="showWeakTopics()">View</button>
     </div>
     <div class="setting-row">
       <div><div class="label">Clear all chat history</div><div class="sub">Deletes every saved chat and source</div></div>
@@ -365,12 +384,14 @@
 <script>
 let sources = [];
 let mode = 'chat';
-let activeTab = 'file';
 let modalFile = null;
 let currentNbId = null;
 let contextTargetId = null;
 let dragCounter = 0;
 let activeSubject = null;
+let autoVoice = false;
+let recognition = null;
+let listening = false;
 
 const subjectHints = {
   biology: "The student is studying BIOLOGY. Use correct biological terminology, taxonomy, and processes.",
@@ -390,7 +411,8 @@ function setSubject(subj) {
 
 const placeholders = {
   chat: 'Ask anything, or paste your notes here...',
-  quiz: 'Press send to generate a summary and quiz',
+  summary: 'Press send to generate a summary',
+  quiz: 'Press send to generate a quiz',
   flashcards: 'Press send to generate flashcards',
   exam: 'Press send to start an 8-question practice exam',
   mindmap: 'Press send to generate a mind map',
@@ -408,6 +430,78 @@ function escapeHtml(str) {
 
 function renderMarkdown(text) {
   return marked.parse(text || '');
+}
+
+function plainTextFromHtml(html) {
+  const d = document.createElement('div');
+  d.innerHTML = html;
+  return d.textContent || d.innerText || '';
+}
+
+// ---- Voice output (browser TTS, free) ----
+function speakText(text, btn) {
+  if (!('speechSynthesis' in window)) return;
+  if (window.speechSynthesis.speaking) {
+    window.speechSynthesis.cancel();
+    document.querySelectorAll('.speak-btn.speaking').forEach(b => b.classList.remove('speaking'));
+    if (btn && btn.dataset.wasSpeaking === '1') { btn.dataset.wasSpeaking = '0'; return; }
+  }
+  const utter = new SpeechSynthesisUtterance(text.slice(0, 3000));
+  utter.rate = 1.0;
+  utter.pitch = 1.0;
+  if (btn) {
+    btn.classList.add('speaking');
+    btn.dataset.wasSpeaking = '1';
+    utter.onend = () => { btn.classList.remove('speaking'); btn.dataset.wasSpeaking = '0'; };
+    utter.onerror = () => { btn.classList.remove('speaking'); btn.dataset.wasSpeaking = '0'; };
+  }
+  window.speechSynthesis.speak(utter);
+}
+
+function toggleAutoVoice() {
+  autoVoice = !autoVoice;
+  document.getElementById('voice-toggle').classList.toggle('on', autoVoice);
+  localStorage.setItem('studyholics-autovoice', autoVoice ? '1' : '0');
+}
+(function initAutoVoice() {
+  autoVoice = localStorage.getItem('studyholics-autovoice') === '1';
+})();
+
+// ---- Voice input (browser speech recognition, free) ----
+function setupRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  const r = new SR();
+  r.continuous = false;
+  r.interimResults = false;
+  r.lang = 'en-US';
+  return r;
+}
+
+function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    alert("Voice input isn't supported in this browser — try Chrome on desktop or Android.");
+    return;
+  }
+  const micBtn = document.getElementById('mic');
+  if (listening) {
+    if (recognition) recognition.stop();
+    return;
+  }
+  recognition = setupRecognition();
+  if (!recognition) return;
+
+  recognition.onstart = () => { listening = true; micBtn.classList.add('listening'); };
+  recognition.onend = () => { listening = false; micBtn.classList.remove('listening'); };
+  recognition.onerror = () => { listening = false; micBtn.classList.remove('listening'); };
+  recognition.onresult = (event) => {
+    const transcript = event.results[0][0].transcript;
+    const input = document.getElementById('chat-input');
+    input.value = (input.value ? input.value + ' ' : '') + transcript;
+    input.dispatchEvent(new Event('input'));
+  };
+  recognition.start();
 }
 
 function isMobile() {
@@ -460,6 +554,7 @@ async function downloadFile(type, title, content) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: title.replace(/\\'/g, "'"), content: content.replace(/\\n/g, '\n').replace(/\\'/g, "'") })
     });
+    if (!res.ok) { alert('Download failed — try again.'); return; }
     const blob = await res.blob();
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -487,6 +582,7 @@ function toggleTheme() {
 
 function openSettings() {
   document.getElementById('theme-toggle').classList.toggle('on', document.body.classList.contains('light'));
+  document.getElementById('voice-toggle').classList.toggle('on', autoVoice);
   document.getElementById('settings-overlay').classList.add('show');
 }
 function closeSettings() { document.getElementById('settings-overlay').classList.remove('show'); }
@@ -504,6 +600,35 @@ async function deleteCurrentChat() {
   await fetch('/api/notebooks/' + currentNbId, { method: 'DELETE' });
   closeSettings();
   await createNewChat();
+}
+
+async function showWeakTopics() {
+  closeSettings();
+  clearEmptyState();
+  addBotMsg('<div class="typing"><span></span><span></span><span></span></div>');
+  const chat = document.getElementById('chat');
+  const loadingBubble = chat.lastElementChild;
+  try {
+    const res = await fetch('/api/mastery');
+    const data = await res.json();
+    loadingBubble.remove();
+    if (!data.weak_topics || data.weak_topics.length === 0) {
+      addBotMsg("No quiz history yet for this chat 📊 Take a practice exam or quiz first, and I'll track which topics need more review!");
+      return;
+    }
+    let html = '<h3 class="section-title">📊 Topics to review (this chat)</h3>';
+    data.weak_topics.forEach(t => {
+      const color = t.accuracy >= 70 ? 'var(--green)' : t.accuracy >= 40 ? 'var(--amber)' : 'var(--red)';
+      html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+        <span>${escapeHtml(t.topic)}</span>
+        <span style="color:${color};font-weight:600;font-size:13px">${t.accuracy}% (${t.attempts} attempt${t.attempts === 1 ? '' : 's'})</span>
+      </div>`;
+    });
+    addBotMsg(html);
+  } catch (e) {
+    loadingBubble.remove();
+    addBotMsg('Could not load your topic history right now.');
+  }
 }
 
 async function clearAllChats() {
@@ -524,18 +649,10 @@ function setMode(m) {
 function openModal() { document.getElementById('modal-overlay').classList.add('show'); }
 function closeModal() {
   document.getElementById('modal-overlay').classList.remove('show');
-  document.getElementById('modal-textarea').value = '';
   document.getElementById('modal-filename').textContent = '';
   document.getElementById('modal-error').style.display = 'none';
   modalFile = null;
   document.getElementById('modal-fileinput').value = '';
-}
-function switchTab(tab) {
-  activeTab = tab;
-  document.getElementById('tab-file').classList.toggle('active', tab === 'file');
-  document.getElementById('tab-text').classList.toggle('active', tab === 'text');
-  document.getElementById('tab-file-content').style.display = tab === 'file' ? 'block' : 'none';
-  document.getElementById('tab-text-content').style.display = tab === 'text' ? 'block' : 'none';
 }
 
 document.getElementById('modal-fileinput').addEventListener('change', function() {
@@ -568,27 +685,9 @@ async function uploadFile(file) {
 async function submitSource() {
   const errEl = document.getElementById('modal-error');
   errEl.style.display = 'none';
-  if (activeTab === 'file') {
-    if (!modalFile) { errEl.textContent = 'Choose a file first.'; errEl.style.display = 'block'; return; }
-    await uploadFile(modalFile);
-    closeModal();
-  } else {
-    const text = document.getElementById('modal-textarea').value.trim();
-    if (!text) { errEl.textContent = 'Paste some text first.'; errEl.style.display = 'block'; return; }
-    const formData = new FormData();
-    formData.append('text', text);
-    try {
-      const res = await fetch('/api/sources', { method: 'POST', body: formData });
-      const data = await res.json();
-      if (data.error) { errEl.textContent = data.error; errEl.style.display = 'block'; return; }
-      sources.push(data);
-      renderSourceTray();
-      closeModal();
-    } catch (e) {
-      errEl.textContent = 'Something went wrong. Try again.';
-      errEl.style.display = 'block';
-    }
-  }
+  if (!modalFile) { errEl.textContent = 'Choose a file first.'; errEl.style.display = 'block'; return; }
+  await uploadFile(modalFile);
+  closeModal();
 }
 
 function renderSourceTray() {
@@ -618,14 +717,21 @@ function addUserMsg(text) {
   chat.scrollTop = chat.scrollHeight;
 }
 
-function addBotMsg(html) {
+function addBotMsg(html, speakable) {
   const chat = document.getElementById('chat');
   const div = document.createElement('div');
   div.className = 'msg bot';
-  div.innerHTML = `<div class="avatar">🐙</div><div class="bubble">${html}</div>`;
+  const speakBtnHtml = speakable ? `<div class="bot-actions"><button class="speak-btn" title="Read aloud">🔊</button></div>` : '';
+  div.innerHTML = `<div class="avatar">🐙</div><div class="bubble">${html}${speakBtnHtml}</div>`;
   chat.appendChild(div);
   chat.scrollTop = chat.scrollHeight;
-  return div.querySelector('.bubble');
+  const bubble = div.querySelector('.bubble');
+  if (speakable) {
+    const speakBtn = bubble.querySelector('.speak-btn');
+    speakBtn.onclick = () => speakText(plainTextFromHtml(html), speakBtn);
+    if (autoVoice) speakText(plainTextFromHtml(html), speakBtn);
+  }
+  return bubble;
 }
 
 function addTyping() {
@@ -673,47 +779,53 @@ async function handleSend() {
       const data = await postJSON('/api/chat', { message: text });
       removeTyping();
       if (data.error) addBotMsg(escapeHtml(data.error));
-      else addBotMsg(renderMarkdown(data.reply));
+      else addBotMsg(renderMarkdown(data.reply), true);
       if (data.notebook_name) {
         document.getElementById('current-nb-name').textContent = data.notebook_name;
         loadNotebookList();
       }
-    } catch (e) { removeTyping(); addBotMsg('Hmm, something went wrong. Try again? 🙏'); }
+    } catch (e) { removeTyping(); addBotMsg("Hmm, something went wrong on my end. Let's try that again?"); }
     document.getElementById('send').disabled = false;
     return;
   }
 
-  if (sources.length === 0) {
-    clearEmptyState();
-    addBotMsg("This mode needs a source first — add one with the 📎 button, or just switch to Chat mode and paste your notes there!");
-    document.getElementById('send').disabled = false;
-    return;
-  }
-
-  if (mode === 'quiz') {
-    addUserMsg(text || 'Generate a summary and quiz from my sources');
+  if (mode === 'summary') {
+    addUserMsg(text || 'Generate a summary');
     input.value = '';
     addTyping();
     try {
-      const data = await postEmpty('/api/studio/quiz');
+      const data = await postEmpty('/api/studio/summary');
       removeTyping();
       if (data.error) addBotMsg(escapeHtml(data.error));
-      else addBotMsg(`<div class="section"><h3 class="section-title">📝 Summary</h3>${renderMarkdown(data.summary)}</div><div class="section"><h3 class="section-title">🧠 Quiz</h3>${renderMarkdown(data.quiz)}</div>` + downloadBar('Summary and quiz', `SUMMARY\n${data.summary}\n\nQUIZ\n${data.quiz}`));
-    } catch (e) { removeTyping(); addBotMsg('Hmm, something went wrong. Try again? 🙏'); }
+      else addBotMsg(renderMarkdown(data.summary) + downloadBar('Summary', data.summary), true);
+    } catch (e) { removeTyping(); addBotMsg("Hmm, something went wrong. Let's try that again?"); }
+
+  } else if (mode === 'quiz') {
+    clearEmptyState();
+    addUserMsg(text || 'Generate a quiz');
+    input.value = '';
+    addBotMsg(`
+      <div>Multiple choice, or open-ended where I check your written answers?</div>
+      <div class="quiz-format-pick" style="margin-top:10px">
+        <button onclick="generateQuiz('mcq', this)">📋 Multiple choice</button>
+        <button onclick="generateQuiz('open', this)">✍️ Open-ended</button>
+      </div>
+    `);
 
   } else if (mode === 'flashcards') {
-    addUserMsg(text || 'Generate flashcards from my sources');
+    addUserMsg(text || 'Generate flashcards');
     input.value = '';
     addTyping();
     try {
       const data = await postEmpty('/api/studio/flashcards');
       removeTyping();
       if (data.error) addBotMsg(escapeHtml(data.error));
-      else renderFlashcards(data.cards);
-    } catch (e) { removeTyping(); addBotMsg('Hmm, something went wrong. Try again? 🙏'); }
+      else if (data.cards && Array.isArray(data.cards)) renderFlashcards(data.cards);
+      else addBotMsg('Got an unexpected response — try again?');
+    } catch (e) { removeTyping(); addBotMsg("Hmm, something went wrong. Let's try that again?"); }
 
   } else if (mode === 'exam') {
-    addUserMsg(text || 'Start a practice exam from my sources');
+    addUserMsg(text || 'Start a practice exam');
     input.value = '';
     addTyping();
     try {
@@ -721,10 +833,10 @@ async function handleSend() {
       removeTyping();
       if (data.error) addBotMsg(escapeHtml(data.error));
       else renderExam(data.questions);
-    } catch (e) { removeTyping(); addBotMsg('Hmm, something went wrong. Try again? 🙏'); }
+    } catch (e) { removeTyping(); addBotMsg("Hmm, something went wrong. Let's try that again?"); }
 
   } else if (mode === 'mindmap') {
-    addUserMsg(text || 'Generate a mind map from my sources');
+    addUserMsg(text || 'Generate a mind map');
     input.value = '';
     addTyping();
     try {
@@ -732,21 +844,21 @@ async function handleSend() {
       removeTyping();
       if (data.error) addBotMsg(escapeHtml(data.error));
       else renderMindmap(data.mindmap);
-    } catch (e) { removeTyping(); addBotMsg('Hmm, something went wrong. Try again? 🙏'); }
+    } catch (e) { removeTyping(); addBotMsg("Hmm, something went wrong. Let's try that again?"); }
 
   } else if (mode === 'explain') {
-    addUserMsg(text || 'Explain my sources in simple terms');
+    addUserMsg(text || 'Explain this in simple terms');
     input.value = '';
     addTyping();
     try {
       const data = await postEmpty('/api/studio/explain');
       removeTyping();
       if (data.error) addBotMsg(escapeHtml(data.error));
-      else addBotMsg(renderMarkdown(data.explanation) + downloadBar('Simple explanation', data.explanation));
-    } catch (e) { removeTyping(); addBotMsg('Hmm, something went wrong. Try again? 🙏'); }
+      else addBotMsg(renderMarkdown(data.explanation) + downloadBar('Simple explanation', data.explanation), true);
+    } catch (e) { removeTyping(); addBotMsg("Hmm, something went wrong. Let's try that again?"); }
 
   } else if (mode === 'cheatsheet') {
-    addUserMsg(text || 'Generate a cheat sheet from my sources');
+    addUserMsg(text || 'Generate a cheat sheet');
     input.value = '';
     addTyping();
     try {
@@ -754,7 +866,7 @@ async function handleSend() {
       removeTyping();
       if (data.error) addBotMsg(escapeHtml(data.error));
       else addBotMsg(`<div class="cheatsheet-box">${renderMarkdown(data.cheatsheet)}</div>` + downloadBar('Cheat sheet', data.cheatsheet));
-    } catch (e) { removeTyping(); addBotMsg('Hmm, something went wrong. Try again? 🙏'); }
+    } catch (e) { removeTyping(); addBotMsg("Hmm, something went wrong. Let's try that again?"); }
 
   } else if (mode === 'plan') {
     const days = parseInt(text) || 7;
@@ -765,33 +877,112 @@ async function handleSend() {
       const data = await postJSON('/api/studio/plan', { days: days });
       removeTyping();
       if (data.error) addBotMsg(escapeHtml(data.error));
-      else addBotMsg(renderMarkdown(data.plan) + downloadBar(`${days} day study plan`, data.plan));
-    } catch (e) { removeTyping(); addBotMsg('Hmm, something went wrong. Try again? 🙏'); }
+      else addBotMsg(renderMarkdown(data.plan) + downloadBar(`${days} day study plan`, data.plan), true);
+    } catch (e) { removeTyping(); addBotMsg("Hmm, something went wrong. Let's try that again?"); }
   }
 
   document.getElementById('send').disabled = false;
 }
 
+async function generateQuiz(format, btn) {
+  const pickWrap = btn.closest('.quiz-format-pick');
+  pickWrap.outerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+  try {
+    const data = await postJSON('/api/studio/quiz', { format });
+    if (data.error) {
+      addBotMsg(escapeHtml(data.error));
+      return;
+    }
+    if (data.format === 'mcq') {
+      renderExam(data.questions);
+    } else {
+      renderOpenQuiz(data.questions);
+    }
+  } catch (e) {
+    addBotMsg("Hmm, something went wrong. Let's try that again?");
+  }
+}
+
+function renderOpenQuiz(questions) {
+  const bubble = addBotMsg('');
+  const wrap = document.createElement('div');
+  questions.forEach((q, qi) => {
+    const qDiv = document.createElement('div');
+    qDiv.className = 'open-q';
+    const taId = 'oq-input-' + qi + '-' + Date.now();
+    qDiv.innerHTML = `
+      <div class="qtext">${qi + 1}. ${escapeHtml(q.question)}</div>
+      <textarea id="${taId}" placeholder="Type your answer here..."></textarea>
+      <button class="check-btn">Check my answer</button>
+      <div class="open-q-feedback"></div>
+    `;
+    const checkBtn = qDiv.querySelector('.check-btn');
+    const feedbackDiv = qDiv.querySelector('.open-q-feedback');
+    const textarea = qDiv.querySelector('textarea');
+    checkBtn.onclick = async () => {
+      const studentAnswer = textarea.value.trim();
+      if (!studentAnswer) { textarea.focus(); return; }
+      checkBtn.disabled = true;
+      checkBtn.textContent = 'Checking...';
+      try {
+        const result = await postJSON('/api/quiz/check', {
+          question: q.question,
+          model_answer: q.model_answer,
+          student_answer: studentAnswer
+        });
+        feedbackDiv.className = 'open-q-feedback ' + (result.correct ? 'correct' : 'wrong');
+        feedbackDiv.textContent = (result.correct ? '✅ ' : '💡 ') + (result.feedback || '');
+        feedbackDiv.style.display = 'block';
+        if (q.topic) {
+          fetch('/api/exam/record', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ topic: q.topic, correct: result.correct })
+          }).catch(() => {});
+        }
+        checkBtn.textContent = 'Check again';
+        checkBtn.disabled = false;
+      } catch (e) {
+        feedbackDiv.className = 'open-q-feedback wrong';
+        feedbackDiv.textContent = "Couldn't check that — try again?";
+        feedbackDiv.style.display = 'block';
+        checkBtn.disabled = false;
+        checkBtn.textContent = 'Check my answer';
+      }
+    };
+    wrap.appendChild(qDiv);
+  });
+  bubble.appendChild(wrap);
+  document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
+}
+
+let fcInstanceCounter = 0;
 function renderFlashcards(cards) {
   const bubble = addBotMsg('');
   let current = 0;
+  const instanceId = 'fc-' + (fcInstanceCounter++);
   const wrap = document.createElement('div');
   wrap.className = 'fc-wrap';
   function render() {
     wrap.innerHTML = `
       <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">Card ${current + 1} of ${cards.length} — tap to flip 👆</div>
-      <div class="fc" id="fc-card">${escapeHtml(cards[current].front)}</div>
-      <div class="fc-controls"><button onclick="window.__fcPrev()">← Prev</button><button onclick="window.__fcNext()">Next →</button></div>
+      <div class="fc" id="${instanceId}">${escapeHtml(cards[current].front)}</div>
+      <div class="fc-controls"><button class="fc-prev-btn">← Prev</button><button class="fc-next-btn">Next →</button></div>
     `;
     let flipped = false;
-    document.getElementById('fc-card').onclick = function() {
-      flipped = !flipped;
-      this.textContent = flipped ? cards[current].back : cards[current].front;
-      this.classList.toggle('flipped', flipped);
-    };
+    const cardEl = wrap.querySelector('#' + CSS.escape(instanceId));
+    if (cardEl) {
+      cardEl.onclick = function() {
+        flipped = !flipped;
+        this.textContent = flipped ? cards[current].back : cards[current].front;
+        this.classList.toggle('flipped', flipped);
+      };
+    }
+    const prevBtn = wrap.querySelector('.fc-prev-btn');
+    const nextBtn = wrap.querySelector('.fc-next-btn');
+    if (prevBtn) prevBtn.onclick = () => { if (current > 0) { current--; render(); } };
+    if (nextBtn) nextBtn.onclick = () => { if (current < cards.length - 1) { current++; render(); } };
   }
-  window.__fcNext = () => { if (current < cards.length - 1) { current++; render(); } };
-  window.__fcPrev = () => { if (current > 0) { current--; render(); } };
   render();
   bubble.appendChild(wrap);
   document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
@@ -822,6 +1013,13 @@ function renderExam(questions) {
           if (b.textContent.trim()[0] === q.answer) b.classList.add('correct');
         });
         qDiv.querySelector('.exam-explain').style.display = 'block';
+        if (q.topic) {
+          fetch('/api/exam/record', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ topic: q.topic, correct: isCorrect })
+          }).catch(() => {});
+        }
         if (answered === questions.length) {
           const scoreDiv = document.createElement('div');
           scoreDiv.className = 'exam-score';
@@ -882,8 +1080,8 @@ async function explainCode() {
   try {
     const data = await postJSON('/api/code/explain', { code });
     removeTyping();
-    addBotMsg(renderMarkdown(data.error || data.explanation));
-  } catch (e) { removeTyping(); addBotMsg('Hmm, something went wrong. Try again? 🙏'); }
+    addBotMsg(renderMarkdown(data.error || data.explanation), true);
+  } catch (e) { removeTyping(); addBotMsg("Hmm, something went wrong. Let's try that again?"); }
 }
 
 async function explainError() {
@@ -894,8 +1092,8 @@ async function explainError() {
   try {
     const data = await postJSON('/api/code/explain', { code, error: window.__lastError || '' });
     removeTyping();
-    addBotMsg(renderMarkdown(data.error || data.explanation));
-  } catch (e) { removeTyping(); addBotMsg('Hmm, something went wrong. Try again? 🙏'); }
+    addBotMsg(renderMarkdown(data.error || data.explanation), true);
+  } catch (e) { removeTyping(); addBotMsg("Hmm, something went wrong. Let's try that again?"); }
 }
 
 async function generatePractice() {
@@ -918,7 +1116,7 @@ async function generatePractice() {
         <div class="code-actions">
           <button class="code-btn" onclick="loadProblemIntoEditor(${i})">📝 Try it in editor</button>
           <button class="code-btn" onclick="this.nextElementSibling.style.display='block'; this.style.display='none'">👁 Show solution</button>
-          <div style="display:none; margin-top:8px; font-family:'Courier New',monospace; font-size:12px; background:#0a0f14; padding:10px; border-radius:8px; white-space:pre-wrap; color:#c8e6ff;">${escapeHtml(p.solution)}</div>
+          <div style="display:none; margin-top:8px; font-family:'Courier New',monospace; font-size:12px; background:#0d1117; padding:10px; border-radius:8px; white-space:pre-wrap; color:#ffd9b3;">${escapeHtml(p.solution)}</div>
         </div>
       `;
       wrap.appendChild(card);
@@ -926,7 +1124,7 @@ async function generatePractice() {
     bubble.appendChild(wrap);
     window.__practiceProblems = data.problems;
     document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
-  } catch (e) { removeTyping(); addBotMsg('Hmm, something went wrong. Try again? 🙏'); }
+  } catch (e) { removeTyping(); addBotMsg("Hmm, something went wrong. Let's try that again?"); }
 }
 
 function loadProblemIntoEditor(index) {
@@ -1072,7 +1270,7 @@ async function loadCurrentNotebook() {
 
   const chat = document.getElementById('chat');
   if (data.messages.length === 0) {
-    chat.innerHTML = `<div id="empty-state"><div class="logo-big">🐙</div><div class="big">What are we studying today?</div>Just paste your notes below and ask away — sources are optional ✨<div class="sub2">📎 Drag a file anywhere onto this page, or paste text directly in chat</div><div id="subject-chips"><span class="subject-chip" data-subj="biology" onclick="setSubject('biology')">🧬 Biology</span><span class="subject-chip" data-subj="chemistry" onclick="setSubject('chemistry')">⚗️ Chemistry</span><span class="subject-chip" data-subj="physics" onclick="setSubject('physics')">🔭 Physics</span><span class="subject-chip" data-subj="math" onclick="setSubject('math')">📐 Math</span><span class="subject-chip" data-subj="engineering" onclick="setSubject('engineering')">⚙️ Engineering</span><span class="subject-chip" data-subj="language" onclick="setSubject('language')">🗣️ Languages</span><span class="subject-chip" data-subj="coding" onclick="setSubject('coding')">💻 Coding</span></div></div>`;
+    chat.innerHTML = `<div id="empty-state"><div class="logo-big">🐙</div><div class="big">What are we studying today?</div>Ask away, paste notes, snap a photo, or just talk to me — sources are optional ✨<div class="sub2">📎 Drag a file or photo anywhere on this page · 🎤 tap the mic to talk</div><div id="subject-chips"><span class="subject-chip" data-subj="biology" onclick="setSubject('biology')">🧬 Biology</span><span class="subject-chip" data-subj="chemistry" onclick="setSubject('chemistry')">⚗️ Chemistry</span><span class="subject-chip" data-subj="physics" onclick="setSubject('physics')">🔭 Physics</span><span class="subject-chip" data-subj="math" onclick="setSubject('math')">📐 Math</span><span class="subject-chip" data-subj="engineering" onclick="setSubject('engineering')">⚙️ Engineering</span><span class="subject-chip" data-subj="language" onclick="setSubject('language')">🗣️ Languages</span><span class="subject-chip" data-subj="coding" onclick="setSubject('coding')">💻 Coding</span></div></div>`;
   } else {
     chat.innerHTML = '';
     data.messages.forEach(m => {
